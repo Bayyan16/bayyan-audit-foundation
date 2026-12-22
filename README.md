@@ -53,6 +53,9 @@ python3 auditctl.py resume example-target      # last checkpoint + next stage
 python3 auditctl.py stage start example-target scope
 python3 auditctl.py stage complete example-target scope
 python3 auditctl.py stage skip example-target closed --reason "awaiting program response"
+python3 auditctl.py probe                      # local version probe; no installs or network
+python3 auditctl.py agents                     # declarative roles vs executable subagents
+python3 auditctl.py selfcheck                  # validate config coherence
 ```
 
 Stages are sequential (`environment → scope → baseline → source → threat-model → hypothesis → poc → regression → dedup → report → closed`). A stage cannot start until earlier stages resolve, and completion is refused while declared hard checks (scope gate, frozen baseline, clean pinned repo, live probing disabled) or required evidence artifacts fail. See `docs/ORCHESTRATION.md`.
@@ -66,9 +69,11 @@ After `init`, populate `workspaces/example-target/target.json` with **verified o
 - `auditctl.py` — doctor, workspace initialization, gate, freeze, checkpoint, finding, roles, workflow, stage, resume, readiness
 - `config/roles/` — eight version-controlled role specifications
 - `config/workflow.json` — declarative stage graph: owner role, hard checks, required artifacts
-- `config/toolchain.json` — presence-only per-ecosystem tool matrix
+- `config/toolchain.json` — presence-only per-ecosystem tool matrix plus validated local probe specs
 - `docs/WORKFLOW.md` — rigorous end-to-end workflow and exit criteria
 - `docs/ORCHESTRATION.md` — role coordination, stage gates, interruption and resume protocol
+- `docs/SANDBOX_SMOKE_TEST.md` — offline sandbox smoke-test plan using local resources only
+- `docs/PHASE3_READINESS.md` — Phase 3 toolchain and orchestration readiness report
 - `docs/TOOLCHAIN.md` — tools and resource profiles
 - `docs/SECURITY.md` — isolation boundaries, what these controls can/cannot guarantee
 - `templates/` — target surface, invariant, finding and report templates

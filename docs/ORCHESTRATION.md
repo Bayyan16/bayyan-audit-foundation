@@ -57,9 +57,20 @@ python3 auditctl.py stage complete <slug> <stage> # enforce hard checks + artifa
 python3 auditctl.py stage skip <slug> <stage> --reason "..."   # optional stages only
 python3 auditctl.py checkpoint <slug> <stage> --note "..." [--role R] [--status S]
 python3 auditctl.py status <slug> [--json]        # scope + gate + stage progress
+python3 auditctl.py probe [--json]                # local version/readiness probe; no installs/network
+python3 auditctl.py agents [--json]               # declarative roles vs executable OpenCode bindings
+python3 auditctl.py selfcheck [--json]            # validate role/workflow/probe/template config
 ```
 
 Existing commands `doctor`, `init`, `gate`, `freeze`, `finding` are unchanged.
+
+## Declarative roles vs executable subagents
+
+`config/roles/*.json` are coordination documents. They do **not** register OpenCode subagents by themselves. `python3 auditctl.py agents` checks project-local bindings (`opencode.json` `agent` entries and `.opencode/agent*/<role>.md` files) and reports `MISSING_INTEGRATION` when absent. It never creates or edits agent configuration.
+
+## Toolchain probe semantics
+
+`probe` runs only the version/help commands declared in `config/toolchain.json` under `probes`, with a per-probe timeout. It reports installed state, extracted version line, exit status, missing prerequisite binaries and ecosystem mapping. Semgrep probes disable its update/metadata checks via environment. A passing probe means the binary answered locally — it is not a full functional validation; deeper offline smokes live in `docs/SANDBOX_SMOKE_TEST.md`.
 
 ## State and evidence (interruption / resume)
 

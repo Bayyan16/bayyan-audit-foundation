@@ -26,5 +26,216 @@
       "required": ["git"],
       "optional": ["cargo", "rustc", "cargo-fuzz", "cargo-clippy"]
     }
-  }
+  },
+  "probes": [
+    {
+      "id": "git",
+      "binary": "git",
+      "args": ["--version"],
+      "ecosystems": ["shared"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "python3",
+      "binary": "python3",
+      "args": ["--version"],
+      "ecosystems": ["shared"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "docker",
+      "binary": "docker",
+      "args": ["--version"],
+      "ecosystems": ["shared"],
+      "requires": [],
+      "env": {},
+      "timeout": 10,
+      "daemon": {"args": ["info", "--format", "{{.ServerVersion}}"], "timeout": 10}
+    },
+    {
+      "id": "docker-compose",
+      "binary": "docker",
+      "args": ["compose", "version"],
+      "ecosystems": ["shared"],
+      "requires": ["docker"],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "opencode",
+      "binary": "opencode",
+      "args": ["--version"],
+      "ecosystems": ["shared"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "ok",
+      "binary": "ok",
+      "args": ["--version"],
+      "ecosystems": ["shared"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "node",
+      "binary": "node",
+      "args": ["--version"],
+      "ecosystems": ["web"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "pnpm",
+      "binary": "pnpm",
+      "args": ["--version"],
+      "ecosystems": ["web"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "semgrep",
+      "binary": "semgrep",
+      "args": ["--version"],
+      "ecosystems": ["web"],
+      "requires": [],
+      "env": {"SEMGREP_ENABLE_VERSION_CHECK": "0", "SEMGREP_SEND_METRICS": "off"},
+      "timeout": 20
+    },
+    {
+      "id": "codeql",
+      "binary": "codeql",
+      "args": ["--version"],
+      "ecosystems": ["web"],
+      "requires": [],
+      "env": {},
+      "timeout": 20
+    },
+    {
+      "id": "solc",
+      "binary": "solc",
+      "args": ["--version"],
+      "match": "Version:",
+      "ecosystems": ["evm"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "slither",
+      "binary": "slither",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": ["solc"],
+      "env": {},
+      "timeout": 20
+    },
+    {
+      "id": "forge",
+      "binary": "forge",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": ["solc"],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "cast",
+      "binary": "cast",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "anvil",
+      "binary": "anvil",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "echidna",
+      "binary": "echidna",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "medusa",
+      "binary": "medusa",
+      "args": ["--version"],
+      "ecosystems": ["evm"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "cargo",
+      "binary": "cargo",
+      "args": ["--version"],
+      "ecosystems": ["rust", "solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "rustc",
+      "binary": "rustc",
+      "args": ["--version"],
+      "ecosystems": ["rust", "solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "solana",
+      "binary": "solana",
+      "args": ["--version"],
+      "ecosystems": ["solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "anchor",
+      "binary": "anchor",
+      "args": ["--version"],
+      "ecosystems": ["solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    },
+    {
+      "id": "cargo-build-sbf",
+      "binary": "cargo",
+      "args": ["build-sbf", "--version"],
+      "ecosystems": ["solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 20
+    },
+    {
+      "id": "solana-test-validator",
+      "binary": "solana-test-validator",
+      "args": ["--version"],
+      "ecosystems": ["solana"],
+      "requires": [],
+      "env": {},
+      "timeout": 10
+    }
+  ]
 }

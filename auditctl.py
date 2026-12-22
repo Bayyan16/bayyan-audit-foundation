@@ -825,6 +825,292 @@ def roles_cmd(args: argparse.Namespace) -> None:
     print("NOTE: role specs are declarative coordination artifacts; they grant no privileges and do not execute target code.")
 
 
+# ---------------------------------------------------------------------------
+# Phase 3: local toolchain probing, agent-binding audit, config selfcheck.
+# These helpers only run local version/help commands with a timeout. They
+# never install packages, pull images, authenticate or contact targets.
+# ---------------------------------------------------------------------------
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+PROBE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+BINARY_RE = re.compile(r"^[A-Za-z0-9._+-]+$")
+ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+OPENCODE_AGENT_DIRS = (".opencode/agent", ".opencode/agents")
+
+
+def load_probes() -> list[dict]:
+    """Validate the probe list in config/toolchain.json; raises on malformed specs."""
+    config = load_toolchain()
+    probes = config.get("probes")
+    if not isinstance(probes, list) or not probes:
+        raise ValueError("toolchain.json: 'probes' must be a non-empty list")
+    valid_ecosystems = set(config["ecosystems"]) | {"shared"}
+    seen: set[str] = set()
+    for index, spec in enumerate(probes):
+        if not isinstance(spec, dict):
+            raise ValueError(f"toolchain.json: probe at index {index} must be an object")
+        pid = spec.get("id")
+        if not isinstance(pid, str) or not PROBE_ID_RE.fullmatch(pid):
+            raise ValueError(f"toolchain.json: invalid probe id at index {index}")
+        if pid in seen:
+            raise ValueError(f"toolchain.json: duplicate probe id '{pid}'")
+        seen.add(pid)
+        binary = spec.get("binary")
+        if not isinstance(binary, str) or not BINARY_RE.fullmatch(binary):
+            raise ValueError(f"probe '{pid}': invalid binary name")
+        args = spec.get("args", [])
+        if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+            raise ValueError(f"probe '{pid}': 'args' must be a list of strings")
+        ecosystems = spec.get("ecosystems", ["shared"])
+        if not isinstance(ecosystems, list) or not ecosystems or not set(ecosystems) <= valid_ecosystems:
+            raise ValueError(f"probe '{pid}': unknown ecosystem in {ecosystems!r}")
+        requires = spec.get("requires", [])
+        if not isinstance(requires, list) or not all(isinstance(r, str) and BINARY_RE.fullmatch(r) for r in requires):
+            raise ValueError(f"probe '{pid}': 'requires' must be binary names")
+        env = spec.get("env", {})
+        if not isinstance(env, dict) or not all(
+                isinstance(k, str) and ENV_KEY_RE.fullmatch(k) and isinstance(v, str) for k, v in env.items()):
+            raise ValueError(f"probe '{pid}': 'env' must map uppercase variable names to strings")
+        match = spec.get("match")
+        if match is not None and (not isinstance(match, str) or not match.strip() or len(match) > 60):
+            raise ValueError(f"probe '{pid}': 'match' must be a short non-empty string")
+        timeout = spec.get("timeout", 10)
+        if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 60:
+            raise ValueError(f"probe '{pid}': timeout must be an integer 1-60 seconds")
+        daemon = spec.get("daemon")
+        if daemon is not None:
+            if not isinstance(daemon, dict):
+                raise ValueError(f"probe '{pid}': 'daemon' must be an object")
+            d_args = daemon.get("args", [])
+            if not isinstance(d_args, list) or not all(isinstance(a, str) for a in d_args):
+                raise ValueError(f"probe '{pid}': daemon args must be strings")
+            d_timeout = daemon.get("timeout", 10)
+            if not isinstance(d_timeout, int) or isinstance(d_timeout, bool) or not 1 <= d_timeout <= 60:
+                raise ValueError(f"probe '{pid}': daemon timeout must be 1-60 seconds")
+    return probes
+
+
+def normalize_probe_lines(text: str) -> list[str]:
+    cleaned = ANSI_RE.sub("", text or "")
+    return [" ".join(line.split())[:160] for line in cleaned.splitlines() if line.strip()]
+
+
+def normalize_probe_output(text: str) -> str:
+    """Strip ANSI escapes and return the first non-empty normalized output line."""
+    lines = normalize_probe_lines(text)
+    return lines[0] if lines else ""
+
+
+def run_local_command(binary_path: str, args: list[str], env_extra: dict, timeout: int,
+                      path_env: str | None = None) -> dict:
+    env = dict(os.environ)
+    if path_env is not None:
+        env["PATH"] = path_env
+    env.update(env_extra)
+    env["NO_COLOR"] = "1"
+    try:
+        result = subprocess.run([binary_path, *args], capture_output=True, text=True,
+                                timeout=timeout, env=env, check=False)
+    except subprocess.TimeoutExpired:
+        return {"ran": True, "ok": False, "exit_code": None, "detail": f"timeout after {timeout}s"}
+    except OSError as exc:
+        return {"ran": False, "ok": False, "exit_code": None, "detail": f"exec error: {exc}"}
+    detail = normalize_probe_output(result.stdout) or normalize_probe_output(result.stderr)
+    lines = normalize_probe_lines(result.stdout) or normalize_probe_lines(result.stderr)
+    ok = result.returncode == 0
+    if not ok and not detail:
+        detail = f"exit code {result.returncode}"
+    return {"ran": True, "ok": ok, "exit_code": result.returncode, "detail": detail, "lines": lines}
+
+
+def probe_one(spec: dict, path_env: str | None = None) -> dict:
+    path_value = os.environ.get("PATH", "") if path_env is None else path_env
+    resolved = shutil.which(spec["binary"], path=path_value)
+    requires_missing = [dep for dep in spec.get("requires", []) if not shutil.which(dep, path=path_value)]
+    result = {
+        "id": spec["id"],
+        "binary": spec["binary"],
+        "ecosystems": list(spec.get("ecosystems", ["shared"])),
+        "installed": bool(resolved),
+        "probe": "MISSING",
+        "version": None,
+        "exit_code": None,
+        "detail": "binary not found on PATH",
+        "requires_missing": requires_missing,
+    }
+    if not resolved:
+        return result
+    run = run_local_command(resolved, spec.get("args", []), spec.get("env", {}),
+                            int(spec.get("timeout", 10)), path_env=path_value)
+    result["exit_code"] = run["exit_code"]
+    result["detail"] = run["detail"]
+    if run["ok"]:
+        result["probe"] = "PASS"
+        match = spec.get("match")
+        if match:
+            result["version"] = next((line for line in run.get("lines", []) if match in line), run["detail"])
+        else:
+            result["version"] = run["detail"]
+    else:
+        result["probe"] = "FAIL"
+    daemon = spec.get("daemon")
+    if daemon is not None:
+        d_run = run_local_command(resolved, daemon.get("args", []), spec.get("env", {}),
+                                  int(daemon.get("timeout", 10)), path_env=path_value)
+        result["daemon"] = {"ok": d_run["ok"], "detail": d_run["detail"]}
+    return result
+
+
+def probe_toolchain(path_env: str | None = None) -> dict:
+    probes = load_probes()
+    rows = [probe_one(spec, path_env=path_env) for spec in probes]
+    summary = {
+        "total": len(rows),
+        "installed": sum(1 for r in rows if r["installed"]),
+        "passing": sum(1 for r in rows if r["probe"] == "PASS"),
+        "failing": sum(1 for r in rows if r["probe"] == "FAIL"),
+        "missing": sum(1 for r in rows if r["probe"] == "MISSING"),
+    }
+    return {
+        "probes": rows,
+        "summary": summary,
+        "note": "Local version/help calls only, bounded by a timeout. No installs, pulls, authentication or target network traffic. Semgrep update/metadata checks disabled via environment.",
+    }
+
+
+def probe_cmd(args: argparse.Namespace) -> None:
+    report = probe_toolchain()
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    print("=== TOOLCHAIN PROBE (local only; no installs, pulls or target traffic) ===")
+    print(f"{'TOOL':<24}{'INSTALLED':<11}{'PROBE':<9}{'VERSION / DETAIL':<46}{'MISSING DEPS':<16}ECOSYSTEMS")
+    for row in report["probes"]:
+        missing = ",".join(row["requires_missing"]) or "-"
+        detail = (row["version"] or row["detail"] or "-")[:44]
+        print(f"{row['id']:<24}{('yes' if row['installed'] else 'no'):<11}{row['probe']:<9}{detail:<46}{missing:<16}{','.join(row['ecosystems'])}")
+    s = report["summary"]
+    print(f"Summary: installed {s['installed']}/{s['total']} | pass {s['passing']} | fail {s['failing']} | missing {s['missing']}")
+    for row in report["probes"]:
+        if "daemon" in row:
+            state = "PASS" if row["daemon"]["ok"] else "FAIL"
+            print(f"Daemon check ({row['id']}): {state} | {row['daemon']['detail']}")
+    print("NOTE:", report["note"])
+    print("Deep functional checks are documented in docs/SANDBOX_SMOKE_TEST.md and are not executed by this probe.")
+
+
+def detect_agent_bindings(roles: dict[str, dict], root: pathlib.Path | None = None) -> dict:
+    """Compare declarative role specs with project-local executable OpenCode agent bindings."""
+    root = root or ROOT
+    config_path = root / "opencode.json"
+    agent_entries: dict = {}
+    config_error = None
+    if config_path.is_file():
+        try:
+            data = read_json(config_path)
+            agent = data.get("agent")
+            if isinstance(agent, dict):
+                agent_entries = agent
+        except (ValueError, json.JSONDecodeError, OSError) as exc:
+            config_error = str(exc)
+    rows = []
+    for role_id in sorted(roles):
+        source = None
+        if role_id in agent_entries:
+            source = f"opencode.json#agent.{role_id}"
+        else:
+            for rel in OPENCODE_AGENT_DIRS:
+                candidate = root / rel / f"{role_id}.md"
+                if candidate.is_file():
+                    source = candidate.relative_to(root).as_posix()
+                    break
+        rows.append({
+            "role": role_id,
+            "title": roles[role_id].get("title", ""),
+            "declarative": True,
+            "executable_binding": source is not None,
+            "source": source,
+            "integration_status": "BOUND" if source else "MISSING_INTEGRATION",
+        })
+    return {
+        "root": str(root),
+        "bound": sum(1 for r in rows if r["executable_binding"]),
+        "total": len(rows),
+        "config_error": config_error,
+        "roles": rows,
+        "note": "Declarative role specs are coordination documents, not executable OpenCode subagents. This command only detects project-local agent bindings and never creates or edits them.",
+    }
+
+
+def agents_cmd(args: argparse.Namespace) -> None:
+    roles = load_roles()
+    report = detect_agent_bindings(roles)
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    print("=== ROLE INTEGRATION: declarative specs vs executable OpenCode subagents ===")
+    print(f"{'ROLE':<30}{'DECLARATIVE':<13}{'EXECUTABLE BINDING':<22}SOURCE")
+    for row in report["roles"]:
+        print(f"{row['role']:<30}{('yes' if row['declarative'] else 'no'):<13}"
+              f"{row['integration_status']:<22}{row['source'] or '-'}")
+    print(f"Bound: {report['bound']}/{report['total']} roles have a project-local executable agent binding.")
+    if report["config_error"]:
+        print("Config error:", report["config_error"])
+    print("NOTE:", report["note"])
+
+
+def selfcheck_results() -> list[tuple[bool, str]]:
+    results: list[tuple[bool, str]] = []
+    roles: dict = {}
+    workflow: dict = {}
+    try:
+        roles = load_roles()
+        results.append((True, f"role registry loaded ({len(roles)} roles)"))
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        results.append((False, f"role registry: {exc}"))
+    try:
+        workflow = load_workflow()
+        results.append((True, f"workflow loaded ({len(workflow['_order'])} stages, ownership consistent)"))
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        results.append((False, f"workflow: {exc}"))
+    try:
+        probes = load_probes()
+        results.append((True, f"probe configuration valid ({len(probes)} probes)"))
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        results.append((False, f"probe configuration: {exc}"))
+    if workflow:
+        missing: list[str] = []
+        for stage in workflow["stages"]:
+            if not str(stage.get("objective", "")).strip() or not stage.get("exit_criteria"):
+                missing.append(f"{stage['id']}: criteria")
+            for artifact in stage.get("artifacts", []):
+                template = artifact.get("template")
+                if template and not (ROOT / "templates" / template).is_file():
+                    missing.append(f"{stage['id']}: template {template}")
+        results.append((not missing, "stage criteria and artifact templates present" if not missing
+                        else f"stage criteria/templates missing: {', '.join(missing)}"))
+    if roles and workflow:
+        unowned = [stage["id"] for stage in workflow["stages"]
+                   if stage["id"] not in roles.get(stage["role"], {}).get("stage_ownership", [])]
+        results.append((not unowned, "every stage is owned by its role's stage_ownership" if not unowned
+                        else f"ownership mismatch: {', '.join(unowned)}"))
+    return results
+
+
+def selfcheck_cmd(args: argparse.Namespace) -> bool:
+    results = selfcheck_results()
+    ok = all(passed for passed, _ in results)
+    if getattr(args, "json", False):
+        print(json.dumps({"passed": ok, "checks": [{"ok": p, "detail": d} for p, d in results]},
+                         indent=2, ensure_ascii=False))
+        return ok
+    print("=== CONFIG SELFCHECK (no target access, no changes) ===")
+    for passed, detail in results:
+        print(f"  {'PASS' if passed else 'FAIL'} | {detail}")
+    print("RESULT:", "PASS" if ok else "FAIL")
+    return ok
+
+
 def build_parser() -> argparse.ArgumentParser:
     try:
         stage_choices = load_workflow()["_order"]
@@ -872,6 +1158,12 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("slug")
     q.add_argument("stage", choices=stage_choices)
     q.add_argument("--reason", required=True)
+    pb = sub.add_parser("probe", help="Local version/readiness probe per configured tool; no installs or network")
+    pb.add_argument("--json", action="store_true")
+    ag = sub.add_parser("agents", help="Compare declarative roles with executable OpenCode agent bindings")
+    ag.add_argument("--json", action="store_true")
+    sc = sub.add_parser("selfcheck", help="Validate role, workflow, probe and template configuration")
+    sc.add_argument("--json", action="store_true")
     return p
 
 
@@ -889,6 +1181,9 @@ def main() -> int:
         elif args.cmd == "workflow": workflow_cmd(args)
         elif args.cmd == "resume": resume_cmd(args)
         elif args.cmd == "readiness": readiness_cmd(args)
+        elif args.cmd == "probe": probe_cmd(args)
+        elif args.cmd == "agents": agents_cmd(args)
+        elif args.cmd == "selfcheck": return 0 if selfcheck_cmd(args) else 2
         elif args.cmd == "stage":
             if args.action == "start": start_stage(args.slug, args.stage)
             elif args.action == "complete": complete_stage(args.slug, args.stage)
