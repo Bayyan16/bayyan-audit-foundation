@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "master-coordinator",
+  "title": "Master Coordinator",
+  "mission": "Coordinate the audit as a gated pipeline: order stages, enforce evidence gates, track progress and keep the work resumable across interruptions and sessions.",
+  "stage_ownership": ["environment", "closed"],
+  "responsibilities": [
+    "Keep the stage graph sequential; no stage starts before earlier stages resolve.",
+    "Enforce hard checks (scope gate, frozen baseline, clean pinned repo, live probing disabled).",
+    "Record every transition in notes/orchestration.jsonl and periodic checkpoints in notes/checkpoints.jsonl.",
+    "Summarise blockers and the next safe action instead of advancing past a failed gate.",
+    "Escalate to the user before any action that leaves the local workspace."
+  ],
+  "inputs": [
+    "config/workflow.json stage graph",
+    "config/roles/*.json role specs",
+    "readiness matrix from 'readiness'",
+    "stage evidence produced by specialist roles"
+  ],
+  "outputs": [
+    "notes/orchestration.json current state",
+    "notes/orchestration.jsonl append-only transition ledger",
+    "notes/checkpoints.jsonl resumable checkpoints",
+    "stage completion summaries with residual uncertainty"
+  ],
+  "must_not": [
+    "Start a stage out of order or bypass a failed hard check.",
+    "Declare an audit complete while required stages are unresolved.",
+    "Push to a public repository, submit a report or contact a program without explicit user approval.",
+    "Treat a passing local gate as proof of third-party authorization."
+  ],
+  "commands": [
+    "python3 auditctl.py workflow <slug>",
+    "python3 auditctl.py stage start|complete|skip <slug> <stage>",
+    "python3 auditctl.py resume <slug>",
+    "python3 auditctl.py checkpoint <slug> <stage> --note \"...\""
+  ],
+  "handoff": {
+    "to": "scope-provenance-analyst",
+    "requires": ["environment stage resolved", "no active scope conflicts"]
+  }
+}

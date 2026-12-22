@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+workspaces/*
+!workspaces/.gitkeep
+*.log
+.DS_Store
+
+# BAYYAN local and sensitive files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+workspaces/

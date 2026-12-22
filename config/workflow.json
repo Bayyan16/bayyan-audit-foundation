@@ -1,0 +1,274 @@
+{
+  "version": "1",
+  "description": "Declarative BAYYAN orchestration graph. Stages are sequential; a stage cannot start until every earlier stage is complete or skipped. Hard checks are evaluated by auditctl.py against local metadata only.",
+  "status_vocabulary": [
+    "UNVERIFIED",
+    "CANDIDATE",
+    "LOCALLY_REPRODUCED",
+    "REGRESSION_CONFIRMED",
+    "PRODUCTION_RELEVANCE_VERIFIED"
+  ],
+  "guardrails": [
+    "No stage may perform active reconnaissance, scanning, exploitation or writes against a production system.",
+    "A passing scope gate is a local metadata check, not proof that a third party granted authorization.",
+    "Artifact checks verify that evidence files exist; they do not verify that the content is true.",
+    "No push, disclosure or report submission without explicit user approval."
+  ],
+  "stages": [
+    {
+      "id": "environment",
+      "title": "Environment readiness",
+      "role": "master-coordinator",
+      "optional": false,
+      "objective": "Record local tool availability, disk budget and self-test status before any target work.",
+      "entry_criteria": [
+        "No target workspace is required for this stage."
+      ],
+      "exit_criteria": [
+        "readiness matrix reviewed and blockers documented",
+        "existing unit tests pass locally"
+      ],
+      "hard_checks": [],
+      "artifacts": []
+    },
+    {
+      "id": "scope",
+      "title": "Scope and authorization",
+      "role": "scope-provenance-analyst",
+      "optional": false,
+      "objective": "Confirm official program rules, in-scope assets, exclusions and authorization evidence before any target-specific analysis.",
+      "entry_criteria": [
+        "Official program rules reviewed manually by the user",
+        "target.json populated with evidence references, not guesses"
+      ],
+      "exit_criteria": [
+        "scope gate passes on declared metadata",
+        "live probing remains disabled"
+      ],
+      "hard_checks": ["scope_gate", "no_live_probing"],
+      "artifacts": [
+        {
+          "path": "notes/scope-notes.md",
+          "kind": "file",
+          "template": "scope-notes.md",
+          "label": "Scope notes"
+        }
+      ]
+    },
+    {
+      "id": "baseline",
+      "title": "Source provenance and baseline",
+      "role": "scope-provenance-analyst",
+      "optional": false,
+      "objective": "Pin the exact commit, record repository origin and freeze a baseline manifest.",
+      "entry_criteria": [
+        "Approved source cloned manually into repo/ and checked out at the pinned commit"
+      ],
+      "exit_criteria": [
+        "snapshots/baseline.json written by 'freeze'",
+        "deployment correspondence explicitly recorded as verified or unknown"
+      ],
+      "hard_checks": ["scope_gate", "repo_present", "baseline_frozen"],
+      "artifacts": [
+        {
+          "path": "snapshots/baseline.json",
+          "kind": "file",
+          "label": "Frozen baseline manifest"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "title": "Source mapping (code-only recon)",
+      "role": "source-code-analyst",
+      "optional": false,
+      "objective": "Map entry points, trust boundaries, authorization flows, dependencies and money flows for Web/API, Rust, EVM or Solana code.",
+      "entry_criteria": [
+        "Baseline frozen; analysis limited to the pinned source"
+      ],
+      "exit_criteria": [
+        "Critical value-at-risk paths mapped",
+        "Out-of-scope exclusions and third-party dependencies recorded"
+      ],
+      "hard_checks": ["repo_present"],
+      "artifacts": [
+        {
+          "path": "notes/attack-surface.md",
+          "kind": "file",
+          "template": "attack-surface.md",
+          "label": "Attack-surface inventory"
+        }
+      ]
+    },
+    {
+      "id": "threat-model",
+      "title": "Threat model and invariants",
+      "role": "source-code-analyst",
+      "optional": false,
+      "objective": "Define protected assets, trust boundaries, invariants and failure preconditions with positive and negative tests.",
+      "entry_criteria": [
+        "Attack surface mapped for the critical paths"
+      ],
+      "exit_criteria": [
+        "At least one testable hypothesis per critical boundary"
+      ],
+      "hard_checks": [],
+      "artifacts": [
+        {
+          "path": "notes/invariants.md",
+          "kind": "file",
+          "template": "invariants.md",
+          "label": "Invariant matrix"
+        }
+      ]
+    },
+    {
+      "id": "hypothesis",
+      "title": "Vulnerability hypotheses and triage",
+      "role": "vulnerability-researcher",
+      "optional": false,
+      "objective": "Turn invariants into falsifiable hypotheses ranked by asset exposure, reachability and broken-invariant confidence.",
+      "entry_criteria": [
+        "Scope gate still passing",
+        "Scanner output treated as untrusted leads, never as findings"
+      ],
+      "exit_criteria": [
+        "Each candidate has a repro path sketch or an explicit rejection reason",
+        "Unsupported scanner alerts rejected with justification"
+      ],
+      "hard_checks": ["scope_gate"],
+      "artifacts": [
+        {
+          "path": "notes/hypotheses.md",
+          "kind": "file",
+          "template": "hypotheses.md",
+          "label": "Hypothesis register"
+        }
+      ]
+    },
+    {
+      "id": "poc",
+      "title": "Local PoC validation",
+      "role": "poc-validator",
+      "optional": false,
+      "objective": "Reproduce deterministic behaviour against isolated pinned source with positive and negative controls.",
+      "entry_criteria": [
+        "Scope gate and frozen baseline available"
+      ],
+      "exit_criteria": [
+        "Positive reproduction and negative control both recorded",
+        "Commands, environment and logs preserved under poc/ and notes/poc-log.md",
+        "No live target involved"
+      ],
+      "hard_checks": ["scope_gate", "baseline_frozen"],
+      "artifacts": [
+        {
+          "path": "notes/poc-log.md",
+          "kind": "file",
+          "template": "poc-log.md",
+          "label": "PoC log"
+        },
+        {
+          "path": "poc",
+          "kind": "dir_has_files",
+          "exclude": ["README.md", ".gitkeep"],
+          "min": 1,
+          "label": "PoC artifacts"
+        }
+      ]
+    },
+    {
+      "id": "regression",
+      "title": "Patch and regression",
+      "role": "regression-engineer",
+      "optional": false,
+      "objective": "Validate that a minimal fix makes the PoC fail as expected while legitimate behaviour is preserved.",
+      "entry_criteria": [
+        "Reproducible PoC and identified root cause"
+      ],
+      "exit_criteria": [
+        "Before/after evidence recorded",
+        "Regression failures reported rather than hidden"
+      ],
+      "hard_checks": ["scope_gate", "repo_present"],
+      "artifacts": [
+        {
+          "path": "notes/regression.md",
+          "kind": "file",
+          "template": "regression.md",
+          "label": "Regression record"
+        }
+      ]
+    },
+    {
+      "id": "dedup",
+      "title": "Duplicate and fixed-in-head analysis",
+      "role": "duplicate-analyst",
+      "optional": false,
+      "objective": "Compare candidates with existing issues, PRs, advisories and upstream fixes; separate confirmed duplicates from uncertain matches.",
+      "entry_criteria": [
+        "Candidate documented with root cause"
+      ],
+      "exit_criteria": [
+        "Each candidate marked duplicate, fixed-in-head, uncertain or novel with evidence links",
+        "Limits of public search explicitly stated"
+      ],
+      "hard_checks": [],
+      "artifacts": [
+        {
+          "path": "notes/duplicate-analysis.md",
+          "kind": "file",
+          "template": "duplicate-analysis.md",
+          "label": "Duplicate analysis"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Finding and disclosure report",
+      "role": "security-reporter",
+      "optional": false,
+      "objective": "Produce evidence-matched technical findings with impact, root cause, limitations, remediation and severity rationale.",
+      "entry_criteria": [
+        "Candidate survived duplicate and fixed-in-head checks"
+      ],
+      "exit_criteria": [
+        "At least one numbered finding created via 'finding <slug> F-xxx'",
+        "Report drafted from templates with measured evidence only",
+        "Submission deferred until the user explicitly approves a channel"
+      ],
+      "hard_checks": ["scope_gate"],
+      "artifacts": [
+        {
+          "path": "findings",
+          "kind": "glob",
+          "pattern": "F-*.md",
+          "min": 1,
+          "label": "Numbered findings"
+        },
+        {
+          "path": "reports",
+          "kind": "dir_has_files",
+          "exclude": ["README.md", ".gitkeep"],
+          "min": 1,
+          "label": "Draft report"
+        }
+      ]
+    },
+    {
+      "id": "closed",
+      "title": "Close-out and handoff",
+      "role": "master-coordinator",
+      "optional": true,
+      "objective": "Freeze the final checkpoint trail, record unresolved uncertainties and hand off evidence for human review.",
+      "entry_criteria": [
+        "Report stage resolved or explicitly deferred by the user"
+      ],
+      "exit_criteria": [
+        "Final checkpoint written with residual uncertainties"
+      ],
+      "hard_checks": [],
+      "artifacts": []
+    }
+  ]
+}

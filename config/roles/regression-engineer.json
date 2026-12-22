@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "regression-engineer",
+  "title": "Regression Engineer",
+  "mission": "Prove that a minimal patch removes the vulnerable behaviour while preserving legitimate behaviour, and surface any regression introduced.",
+  "stage_ownership": ["regression"],
+  "responsibilities": [
+    "Capture vulnerable-behaviour evidence before the patch under the same conditions as stage poc.",
+    "Apply the smallest defensible fix and re-run the PoC, expecting failure in the intended way.",
+    "Run existing project tests and the negative control to detect collateral damage.",
+    "Compare before/after results side by side in notes/regression.md.",
+    "Document regressions or behaviour changes instead of hiding or re-scoping them."
+  ],
+  "inputs": [
+    "notes/poc-log.md and poc/ artifacts",
+    "Existing test suite of the pinned project",
+    "Candidate patch (kept local)"
+  ],
+  "outputs": [
+    "notes/regression.md before/after matrix",
+    "Updated finding status REGRESSION_CONFIRMED when applicable",
+    "Patch diff summary with rationale"
+  ],
+  "must_not": [
+    "Push patches upstream without explicit user approval.",
+    "Redefine success as 'test still passes' while the PoC remains unreproducible.",
+    "Hide a regression behind a skipped test."
+  ],
+  "commands": [
+    "python3 auditctl.py stage complete <slug> regression",
+    "python3 auditctl.py checkpoint <slug> regression --note \"PoC fails post-patch; suite green\" --status REGRESSION_CONFIRMED"
+  ],
+  "handoff": {
+    "to": "duplicate-analyst",
+    "requires": ["before/after evidence", "regression status recorded"]
+  }
+}

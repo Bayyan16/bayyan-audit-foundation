@@ -1,0 +1,30 @@
+{
+  "version": "1",
+  "note": "Presence-only PATH probe. Nothing here installs packages, checks versions, authenticates or touches the network.",
+  "shared": {
+    "required": ["git", "python3"],
+    "optional": ["docker", "opencode", "ok", "node", "pnpm"]
+  },
+  "ecosystems": {
+    "web": {
+      "title": "Web / API",
+      "required": ["git"],
+      "optional": ["semgrep", "codeql", "node", "pnpm", "docker", "opencode"]
+    },
+    "evm": {
+      "title": "EVM / DeFi",
+      "required": ["git"],
+      "optional": ["forge", "cast", "anvil", "slither", "echidna", "medusa", "docker"]
+    },
+    "solana": {
+      "title": "Solana",
+      "required": ["git"],
+      "optional": ["cargo", "rustc", "solana", "anchor", "cargo-fuzz"]
+    },
+    "rust": {
+      "title": "Rust",
+      "required": ["git"],
+      "optional": ["cargo", "rustc", "cargo-fuzz", "cargo-clippy"]
+    }
+  }
+}
