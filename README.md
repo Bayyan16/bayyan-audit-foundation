@@ -2,6 +2,25 @@
 
 **Goal:** a reproducible, offline-first bug bounty research workspace for Web, API, EVM/DeFi, Solana and Rust programs. The foundation creates workflow structure and safety gates; it does **not** claim to find vulnerabilities by itself.
 
+## Visual workflow architecture
+
+The [**detailed BAYYAN workflow diagrams**](docs/WORKFLOW_VISUAL.md) map the code-backed system from authorization and scope gates through the 8-agent orchestration, 11 sequential stages, offline scanners, four sandbox profiles, Phase 5.3's 16-operation synthetic auto-lab, evidence verification, and report boundaries.
+
+```mermaid
+flowchart LR
+    S["Scope + provenance"] --> B["Pinned baseline"]
+    B --> O["OpenCode / DeepSeek<br/>8 agent roles + 11 stages"]
+    O --> A["Offline Semgrep / CodeQL / Slither"]
+    O --> L["Restricted synthetic labs<br/>Web / EVM / Solana / Rust"]
+    L --> P["Phase 5.3<br/>16 auto-lab operations"]
+    A --> E["Candidate + hash-stamped evidence"]
+    P --> E
+    E --> V["PoC controls / regression / dedup"]
+    V --> R["Evidence-based draft report"]
+```
+
+**Scope note:** automatic execution is restricted to allowlisted **synthetic local** operations; diagrams do not imply authorization for production scanning, mainnet broadcasts, or automated disclosure.
+
 ## Design principles
 
 - Local source review first; no production traffic, target cloning, Docker image download, or automatic package installs.
