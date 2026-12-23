@@ -1,0 +1,70 @@
+{
+  "schema": "bayyan.scanners.v1",
+  "description": "Registered offline static-analysis scanners. BAYYAN never installs, upgrades or downloads a scanner, rule pack or query pack; the locally present binaries are used as-is. Every run records hash-stamped evidence inside the workspace and only produces CANDIDATE leads with NOT_A_SEVERITY_CLAIM.",
+  "offline_only": true,
+  "network_allowed": false,
+  "install_allowed": false,
+  "evidence_dir": "evidence/scanners",
+  "max_files": 500,
+  "max_file_bytes": 1048576,
+  "scanners": [
+    {
+      "id": "semgrep",
+      "title": "Semgrep offline pattern scan",
+      "binary": "semgrep",
+      "kind": "sast",
+      "languages": [
+        "python",
+        "javascript",
+        "typescript",
+        "go",
+        "rust",
+        "solidity",
+        "java",
+        "ruby",
+        "csharp"
+      ],
+      "build_mode": "none",
+      "timeout_seconds": 600,
+      "rule_pack": "config/scanner_rules/bayyan-offline.yml",
+      "write_database": false,
+      "notes": "Local reviewed rule pack only; no registry, no --config auto, metrics and version checks disabled. Verified against Semgrep 1.188.0."
+    },
+    {
+      "id": "codeql",
+      "title": "CodeQL local database and query suite",
+      "binary": "codeql",
+      "kind": "dataflow",
+      "languages": [
+        "python",
+        "javascript",
+        "typescript",
+        "go",
+        "ruby"
+      ],
+      "build_mode": "none",
+      "timeout_seconds": 1800,
+      "query_packs": {
+        "python": "codeql/python-queries",
+        "javascript": "codeql/javascript-queries",
+        "go": "codeql/go-queries",
+        "ruby": "codeql/ruby-queries"
+      },
+      "write_database": true,
+      "notes": "Interpreted languages only with build-mode=none, so no package manager or build hook runs. Query suites resolve from the locally installed CodeQL bundle; the database and SARIF live inside the workspace evidence directory. Verified against CodeQL 2.27.7."
+    },
+    {
+      "id": "slither",
+      "title": "Slither symbolic Solidity analysis",
+      "binary": "slither",
+      "kind": "symbolic",
+      "languages": [
+        "solidity"
+      ],
+      "build_mode": "solc",
+      "timeout_seconds": 600,
+      "write_database": false,
+      "notes": "Single reviewed Solidity file per invocation with an explicit local solc binary; no mainnet address targets, no dependency installation. Verified against Slither 0.11.6 and solc 0.8.24."
+    }
+  ]
+}

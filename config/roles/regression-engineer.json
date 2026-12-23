@@ -28,6 +28,9 @@
   ],
   "commands": [
     "python3 auditctl.py stage complete <slug> regression",
+    "python3 auditctl.py scan-semgrep <slug>",
+    "python3 auditctl.py scan-codeql <slug>",
+    "python3 auditctl.py scan-slither <slug>",
     "python3 auditctl.py checkpoint <slug> regression --note \"PoC fails post-patch; suite green\" --status REGRESSION_CONFIRMED"
   ],
   "handoff": {

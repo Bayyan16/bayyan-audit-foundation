@@ -58,6 +58,44 @@ python3 auditctl.py agents                     # declarative roles vs executable
 python3 auditctl.py selfcheck                  # validate config coherence
 ```
 
+### Phase 5 real-target readiness (still offline)
+
+```bash
+python3 auditctl.py onboard check drafts/program.json        # validate metadata, create nothing
+python3 auditctl.py onboard create example-target --draft drafts/program.json --confirm-scope-reviewed
+python3 auditctl.py prioritize example-target --template     # scaffold hypothesis ledger
+python3 auditctl.py prioritize example-target                # research order, never severity
+python3 auditctl.py equivalence init example-target
+python3 auditctl.py equivalence record example-target SOURCE_COMMIT_VERIFIED --evidence ... --kind ...
+python3 auditctl.py equivalence check example-target
+python3 auditctl.py sandbox profiles                         # four adapters, all implemented
+python3 auditctl.py sandbox plan synth-rust-authz --profile RUST_OFFLINE
+python3 auditctl.py sandbox run  synth-solana-signer test-vulnerable   # offline SBF build + LiteSVM
+python3 auditctl.py autonomy                                 # validate auto-approval boundaries
+```
+
+### Phase 6 registered offline scanners
+
+```bash
+python3 auditctl.py scanners                  # 3 registered scanners, presence only
+python3 auditctl.py scan-semgrep <slug>       # runners only: local rule pack
+python3 auditctl.py scan-codeql <slug>        # runners only: interpreted languages, build-mode=none
+python3 auditctl.py scan-slither <slug>       # runners only: one Solidity file per local solc
+python3 auditctl.py scan-status <slug>        # re-hash scanner evidence, read-only
+```
+
+Scans require a passing scope gate, a frozen baseline matching `HEAD` and a clean
+pinned tree. Command lines are fixed argv arrays; no scanner flag or path comes
+from an agent, workspace file or CLI string. Every run writes hash-stamped
+evidence under `workspaces/<slug>/evidence/scanners/`, and every hit is a
+`CANDIDATE` lead with `NOT_A_SEVERITY_CLAIM`. See `docs/SCANNERS.md`.
+
+No command clones a target, pulls a container image, installs a package or
+contacts a target. Registered scanners run offline against the pinned local tree
+only. See `docs/TARGET_ONBOARDING.md`, `docs/DEPLOYMENT_EQUIVALENCE.md`,
+`docs/PHASE5_RISK_PRIORITIZATION.md`, `docs/SANDBOX_PROFILES.md`,
+`docs/AUTONOMY_POLICY.md` and `docs/SCANNERS.md`.
+
 Stages are sequential (`environment → scope → baseline → source → threat-model → hypothesis → poc → regression → dedup → report → closed`). A stage cannot start until earlier stages resolve, and completion is refused while declared hard checks (scope gate, frozen baseline, clean pinned repo, live probing disabled) or required evidence artifacts fail. See `docs/ORCHESTRATION.md`.
 
 After `init`, populate `workspaces/example-target/target.json` with **verified official scope, an evidence reference, in-scope assets, and a full SHA**. Clone the approved repository manually into `workspaces/example-target/repo/` and check out the exact SHA. `gate` will fail intentionally until all prerequisites are satisfied. No fake authorization is issued by the tool.
@@ -65,15 +103,28 @@ After `init`, populate `workspaces/example-target/target.json` with **verified o
 ## Workflow files
 
 - `AGENTS.md` — persistent instructions for OpenCode main agent
-- `opencode.json` — project permissions: shell asks, pushes denied, no silent external directory edits
-- `auditctl.py` — doctor, workspace initialization, gate, freeze, checkpoint, finding, roles, workflow, stage, resume, readiness
+- `opencode.json` — project-level V2 permissions: `default_agent` = `master-coordinator`, shell/edit/web asks, deny list for installs, cleanup, network tools, push and submission commands
+- `.opencode/agents/` — eight project-local V2 agent definitions (Phase 3.5): primary `master-coordinator` plus seven subagents
+- `evidence/` — sanitized local evidence of real Phase 3.5 OpenCode delegation and permission-boundary sessions
+- `auditctl.py` — doctor, workspace initialization, gate, freeze, checkpoint, finding, roles, workflow, stage, resume, readiness, agents, scanners, selfcheck
 - `config/roles/` — eight version-controlled role specifications
 - `config/workflow.json` — declarative stage graph: owner role, hard checks, required artifacts
 - `config/toolchain.json` — presence-only per-ecosystem tool matrix plus validated local probe specs
+- `config/onboarding.json`, `config/prioritization.json`, `config/deployment_equivalence.json`,
+  `config/sandbox_profiles.json`, `config/autonomy.json` — Phase 5 declarative contracts
 - `docs/WORKFLOW.md` — rigorous end-to-end workflow and exit criteria
 - `docs/ORCHESTRATION.md` — role coordination, stage gates, interruption and resume protocol
 - `docs/SANDBOX_SMOKE_TEST.md` — offline sandbox smoke-test plan using local resources only
 - `docs/PHASE3_READINESS.md` — Phase 3 toolchain and orchestration readiness report
+- `docs/PHASE35_AGENT_INTEGRATION.md` — Phase 3.5 executable agent integration report and test evidence
+- `docs/TARGET_ONBOARDING.md` — Phase 5 authorized-target metadata specification and fail-closed intake
+- `docs/DEPLOYMENT_EQUIVALENCE.md` — Phase 5 seven-state deployment evidence ladder
+- `docs/PHASE5_RISK_PRIORITIZATION.md` — Phase 5 invariant catalog, scoring and severity guardrails
+- `docs/SANDBOX_PROFILES.md` — Phase 5 WEB_LOCAL / EVM_LOCAL_FORK / SOLANA_LOCAL_VALIDATOR / RUST_OFFLINE adapters
+- `docs/PHASE51_LABS_RESULTS.md` — measured results for the three new local labs (synthetic fixtures)
+- `docs/AUTONOMY_POLICY.md` — Phase 5 auto-approval matrix and escalation rules
+- `docs/SCANNERS.md` — Phase 6 registered offline scanners: registry, gate, fixed argv, evidence and limits
+- `docs/PHASE5_READINESS.md` — Phase 5 readiness report, measured results and remaining blockers
 - `docs/TOOLCHAIN.md` — tools and resource profiles
 - `docs/SECURITY.md` — isolation boundaries, what these controls can/cannot guarantee
 - `templates/` — target surface, invariant, finding and report templates

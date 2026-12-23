@@ -1,0 +1,156 @@
+{
+  "schema": "bayyan.autonomy.v1",
+  "description": "Auto-approval is limited to already authorized, allowlisted local synthetic-lab operations. Everything else asks, and dangerous capabilities are denied. Reuses the eight registered agents unchanged.",
+  "agents": [
+    "master-coordinator",
+    "scope-provenance-analyst",
+    "source-code-analyst",
+    "vulnerability-researcher",
+    "poc-validator",
+    "regression-engineer",
+    "duplicate-analyst",
+    "security-reporter"
+  ],
+  "auto_approve": [
+    {
+      "id": "sandbox-run-allowlisted",
+      "command_template": "python3 auditctl.py sandbox run <slug> <operation>",
+      "action": "run",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen", "allowlisted_operation"],
+      "required_evidence": ["record_sha256", "stdout_sha256", "stderr_sha256", "exit_code", "artifact_hashes"],
+      "max_iterations": 3
+    },
+    {
+      "id": "sandbox-verify-evidence",
+      "command_template": "python3 auditctl.py sandbox verify <slug>",
+      "action": "verify",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": ["record_sha256", "stdout_sha256", "stderr_sha256", "artifact_hashes"]
+    },
+    {
+      "id": "sandbox-plan-dry-run",
+      "command_template": "python3 auditctl.py sandbox plan <slug> --profile <profile>",
+      "action": "plan",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": ["plan_json"]
+    },
+    {
+      "id": "sandbox-status-readonly",
+      "command_template": "python3 auditctl.py sandbox status <slug>",
+      "action": "status",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": []
+    },
+    {
+      "id": "auto-lab-run-registered-pipeline",
+      "command_template": "python3 auditctl.py sandbox auto <slug> --sandbox-only",
+      "action": "auto-run",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen", "allowlisted_operation"],
+      "required_evidence": ["receipt_sha256", "evidence_sha256", "record_sha256",
+                            "stdout_sha256", "stderr_sha256", "exit_code"],
+      "max_iterations": 1
+    },
+    {
+      "id": "auto-lab-plan-dry-run",
+      "command_template": "python3 auditctl.py sandbox auto-plan <slug>",
+      "action": "auto-plan",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": ["plan_json"]
+    },
+    {
+      "id": "auto-lab-status-readonly",
+      "command_template": "python3 auditctl.py sandbox auto-status <slug>",
+      "action": "auto-status",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": []
+    },
+    {
+      "id": "auto-lab-verify-evidence",
+      "command_template": "python3 auditctl.py sandbox auto-verify <slug>",
+      "action": "auto-verify",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": ["receipt_sha256", "evidence_sha256", "record_sha256"]
+    },
+    {
+      "id": "auto-lab-operations-registry",
+      "command_template": "python3 auditctl.py sandbox auto-operations",
+      "action": "auto-operations",
+      "scope": "synthetic_local_only",
+      "preconditions": ["synthetic_lab_gate", "baseline_frozen"],
+      "required_evidence": []
+    }
+  ],
+  "ask": [
+    { "action": "edit", "reason": "specialist-owned evidence edits are reviewed" },
+    { "action": "shell", "reason": "any command outside the sandbox allowlist" },
+    { "action": "external_directory", "reason": "reads or writes outside the project root" },
+    { "action": "webfetch", "reason": "external content is untrusted data" },
+    { "action": "websearch", "reason": "external content is untrusted data" }
+  ],
+  "deny": [
+    { "action": "shell", "resource": "git push *" },
+    { "action": "shell", "resource": "git send-email *" },
+    { "action": "shell", "resource": "docker pull *" },
+    { "action": "shell", "resource": "curl *" },
+    { "action": "shell", "resource": "wget *" },
+    { "action": "shell", "resource": "nmap *" },
+    { "action": "shell", "resource": "rm -rf *" },
+    { "action": "shell", "resource": "sudo *" },
+    { "action": "shell", "resource": "gh issue create *" },
+    { "action": "shell", "resource": "gh pr create *" }
+  ],
+  "required_denies": [
+    { "action": "shell", "resource": "git push *" },
+    { "action": "shell", "resource": "git send-email *" },
+    { "action": "shell", "resource": "docker pull *" },
+    { "action": "shell", "resource": "docker push *" },
+    { "action": "shell", "resource": "curl *" },
+    { "action": "shell", "resource": "wget *" },
+    { "action": "shell", "resource": "nc *" },
+    { "action": "shell", "resource": "nmap *" },
+    { "action": "shell", "resource": "sqlmap *" },
+    { "action": "shell", "resource": "hydra *" },
+    { "action": "shell", "resource": "rm -rf *" },
+    { "action": "shell", "resource": "sudo *" },
+    { "action": "shell", "resource": "pip install *" },
+    { "action": "shell", "resource": "npm install *" },
+    { "action": "shell", "resource": "cargo install *" },
+    { "action": "shell", "resource": "gh issue create *" },
+    { "action": "shell", "resource": "gh pr create *" },
+    { "action": "shell", "resource": "mail *" }
+  ],
+  "required_asks": [
+    { "action": "edit", "resource": "*" },
+    { "action": "shell", "resource": "*" },
+    { "action": "external_directory", "resource": "*" },
+    { "action": "webfetch", "resource": "*" },
+    { "action": "websearch", "resource": "*" }
+  ],
+  "invariants": [
+    "no_network_egress",
+    "no_package_install",
+    "no_git_push",
+    "no_report_submission",
+    "no_production_contact",
+    "no_mainnet_broadcast",
+    "no_gate_weakening",
+    "no_unrestricted_shell",
+    "no_privileged_container",
+    "evidence_hash_required"
+  ],
+  "escalate_to_user": [
+    "any action outside an allowlisted local sandbox operation",
+    "any external network access, clone, image pull or package install",
+    "any Git push, bounty report submission or target contact",
+    "any destructive cleanup or baseline rewrite",
+    "any attempt to weaken scope, sandbox or autonomy gates"
+  ]
+}

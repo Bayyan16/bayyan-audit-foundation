@@ -1,0 +1,69 @@
+{
+  "schema": "bayyan.prioritization.v1",
+  "description": "Risk-first research ordering. Scores are 0-3 judgments backed by workspace evidence. The result is a research priority, never a severity.",
+  "scale": { "min": 0, "max": 3 },
+  "factors": [
+    { "id": "asset_impact", "weight": 30, "inverted": false, "description": "Value of security state the broken invariant could affect." },
+    { "id": "privilege_required", "weight": 15, "inverted": true, "description": "Privilege needed to reach the path; 3 = unprivileged attacker, 0 = privileged insider only." },
+    { "id": "reachability", "weight": 20, "inverted": false, "description": "Whether an attacker-controlled path exists under realistic conditions on the pinned code." },
+    { "id": "deployment_relevance", "weight": 15, "inverted": false, "description": "Strength of evidence that the affected code is actually deployed/configured as analyzed." },
+    { "id": "reproduction_feasibility", "weight": 10, "inverted": false, "description": "Feasibility of a deterministic, isolated positive + negative control." },
+    { "id": "duplicate_risk", "weight": 10, "inverted": true, "description": "Likelihood the issue is already fixed, disclosed or privately submitted." }
+  ],
+  "tiers": [
+    { "min": 70, "tier": "P1_RESEARCH_FIRST" },
+    { "min": 55, "tier": "P2" },
+    { "min": 40, "tier": "P3" },
+    { "min": 0, "tier": "P4_DEFER" }
+  ],
+  "invariants": {
+    "web": [
+      { "id": "web:authn_boundary", "title": "Authentication boundary", "question": "Is identity established server-side before any privileged action?" },
+      { "id": "web:authz_boundary", "title": "Authorization boundary", "question": "Is object/tenant ownership enforced on every server-side read and write?" },
+      { "id": "web:privilege_escalation", "title": "Privilege escalation", "question": "Can a lower-privileged actor reach an administrative state transition?" },
+      { "id": "web:sensitive_data_access", "title": "Sensitive data access", "question": "Can responses or serializers expose data the caller must not see?" },
+      { "id": "web:server_side_validation", "title": "Server-side input validation", "question": "Does untrusted input reach a server-side sink without validation?" }
+    ],
+    "api": [
+      { "id": "web:authn_boundary", "title": "Authentication boundary", "question": "Is identity established server-side before any privileged action?" },
+      { "id": "web:authz_boundary", "title": "Authorization boundary", "question": "Is object/tenant ownership enforced on every server-side read and write?" },
+      { "id": "web:privilege_escalation", "title": "Privilege escalation", "question": "Can a lower-privileged actor reach an administrative state transition?" },
+      { "id": "web:sensitive_data_access", "title": "Sensitive data access", "question": "Can responses or serializers expose data the caller must not see?" },
+      { "id": "web:server_side_validation", "title": "Server-side input validation", "question": "Does untrusted input reach a server-side sink without validation?" }
+    ],
+    "evm": [
+      { "id": "evm:asset_conservation", "title": "Asset conservation", "question": "Do token/ETH balances and shares conserve value across every path?" },
+      { "id": "evm:access_control", "title": "Access-control invariants", "question": "Can any non-privileged caller reach an owner/admin-only transition?" },
+      { "id": "evm:withdrawal_accounting", "title": "Withdrawal accounting", "question": "Can withdrawals be replayed, double-counted or under-funded?" },
+      { "id": "evm:liquidation_oracle", "title": "Liquidation and oracle dependencies", "question": "Can stale/manipulated price or liquidation ordering extract value?" },
+      { "id": "evm:upgrade_authorization", "title": "Upgrade and proxy authorization", "question": "Who can authorize implementation/storage changes, and are they validated?" }
+    ],
+    "solana": [
+      { "id": "solana:signer_requirement", "title": "Signer requirements", "question": "Does every state-changing path require the correct signer?" },
+      { "id": "solana:account_owner_validation", "title": "Account owner validation", "question": "Are account owners and discriminators checked before deserialization?" },
+      { "id": "solana:pda_authority", "title": "PDA authority", "question": "Can a forged PDA or seed collision sign or authorize value movement?" },
+      { "id": "solana:cpi_trust_boundary", "title": "CPI trust boundaries", "question": "Does a CPI trust caller-supplied program IDs or account metas?" },
+      { "id": "solana:account_lifecycle", "title": "Account lifecycle and state invariants", "question": "Can close/realloc/reinit sequences corrupt or revive state?" }
+    ],
+    "rust": [
+      { "id": "rust:privilege_boundary", "title": "Privilege boundaries", "question": "Can a caller cross from unprivileged to privileged state without the required proof?" },
+      { "id": "rust:state_machine_transition", "title": "State machine transitions", "question": "Are transitions validated against every reachable prior state?" },
+      { "id": "rust:unsafe_trust_assumption", "title": "Unsafe trust assumptions", "question": "Does the system rely on an unvalidated assumption about external data or callers?" },
+      { "id": "rust:cross_module_authorization", "title": "Cross-module authorization", "question": "Do modules agree on who is authorized for shared state?" }
+    ]
+  },
+  "severity_policy": {
+    "note": "Severity is assigned only from the program's own policy and measured impact.",
+    "requires": [
+      "target severity_policy_ref",
+      "status at least LOCALLY_REPRODUCED",
+      "positive and negative controls recorded",
+      "PoC artifacts under poc/",
+      "regression evidence for REGRESSION_CONFIRMED or higher"
+    ]
+  },
+  "duplicate_gate": {
+    "known_fix_reference_forces_tier": "P4_DEFER",
+    "excluded_duplicate_statuses": ["duplicate", "fixed_in_head"]
+  }
+}

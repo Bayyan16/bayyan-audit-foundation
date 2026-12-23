@@ -1,0 +1,287 @@
+{
+  "schema": "bayyan.sandbox-profiles.v1",
+  "description": "Declared local execution profiles. All four profiles are implemented and delegate to the restricted synthetic-lab runner (hard-coded operation allowlists, no agent-supplied command strings). No profile permits egress, image pulls or mainnet broadcasting. Container labs use the pinned local image; host labs run as unprivileged processes with offline flags, prlimit and a wall-clock timeout, and their weaker isolation is recorded in every evidence record.",
+  "profiles": [
+    {
+      "id": "WEB_LOCAL",
+      "title": "Web/API service exercised inside the pinned local container (in-container loopback only)",
+      "state": "implemented",
+      "ecosystems": [
+        "web",
+        "api"
+      ],
+      "runtime": {
+        "kind": "container",
+        "image": "rust:1.100.1-bookworm",
+        "network": "loopback_only",
+        "mainnet_broadcast": false,
+        "privileges": "65534:65534, no-new-privileges, cap-drop ALL",
+        "isolation": [
+          "docker --network none (no interface except in-container loopback)",
+          "read-only rootfs",
+          "no docker socket",
+          "no host home mount",
+          "tmpfs workdir",
+          "no image pull"
+        ]
+      },
+      "required_binaries": [
+        "docker"
+      ],
+      "determinism": [
+        "pinned image digest recorded before start",
+        "PYTHONHASHSEED=0, TZ=UTC, fixed harness seed",
+        "fresh in-memory database per request",
+        "ephemeral /work/app copy per run"
+      ],
+      "evidence_fields": [
+        "record_sha256",
+        "stdout_sha256",
+        "stderr_sha256",
+        "exit_code",
+        "image_digest",
+        "request_log"
+      ],
+      "controls": [
+        "authorized-request positive control",
+        "unauthenticated-request negative control"
+      ],
+      "forbidden": [
+        "binding the container to a public interface",
+        "using production credentials",
+        "pointing at a real hostname"
+      ],
+      "refusal_rules": [
+        "no image pull",
+        "no external network",
+        "refuse if scope gate is not passing",
+        "refuse if workspace is not a synthetic lab"
+      ],
+      "lab_id": "web-authz",
+      "operations": [
+        "isolation",
+        "test-vulnerable",
+        "test-controls-vulnerable",
+        "test-patched",
+        "test-controls-patched",
+        "repeat-vulnerable",
+        "repeat-patched"
+      ],
+      "measured_limitations": [
+        "the service is a self-authored synthetic fixture; results never imply production risk",
+        "in-container loopback is used for the HTTP harness; the container itself has no egress"
+      ]
+    },
+    {
+      "id": "EVM_LOCAL_FORK",
+      "title": "EVM contracts compiled and tested offline with a locally present solc (no RPC, no fork snapshot)",
+      "state": "implemented",
+      "ecosystems": [
+        "evm"
+      ],
+      "runtime": {
+        "kind": "host_process",
+        "image": null,
+        "network": "none",
+        "mainnet_broadcast": false,
+        "privileges": "unprivileged local process under prlimit + wall-clock timeout",
+        "isolation": [
+          "offline flags only (FOUNDRY_OFFLINE=true, --offline)",
+          "isolation check asserts no RPC/INFURA/ALCHEMY env is present",
+          "ephemeral project copy per run",
+          "no docker socket use, no host home writes"
+        ]
+      },
+      "required_binaries": [
+        "forge",
+        "solc"
+      ],
+      "determinism": [
+        "solc 0.8.24 pinned by absolute path in foundry.toml",
+        "forge --offline, no dependency download",
+        "TZ=UTC, LC_ALL=C.UTF-8, NO_COLOR=1",
+        "ephemeral project copy per run"
+      ],
+      "evidence_fields": [
+        "record_sha256",
+        "stdout_sha256",
+        "stderr_sha256",
+        "exit_code",
+        "fork_block",
+        "state_root",
+        "tx_trace"
+      ],
+      "controls": [
+        "legitimate withdrawal positive control",
+        "unauthorized withdrawal negative control"
+      ],
+      "forbidden": [
+        "mainnet transaction broadcasting",
+        "live RPC endpoints",
+        "private key material in evidence"
+      ],
+      "refusal_rules": [
+        "refuse without a recorded fork block and state root",
+        "refuse any --broadcast flag",
+        "refuse non-synthetic workspace in Phase 5"
+      ],
+      "lab_id": "evm-vault",
+      "operations": [
+        "isolation",
+        "test-vulnerable",
+        "test-controls-vulnerable",
+        "test-patched",
+        "test-controls-patched",
+        "repeat-vulnerable",
+        "repeat-patched"
+      ],
+      "measured_limitations": [
+        "this lane is offline unit/invariant testing: no fork RPC, no state snapshot and no deployment",
+        "fork- and mainnet-state-specific behaviour is therefore not covered by this adapter",
+        "host execution gives process-level, not namespace-level, isolation"
+      ]
+    },
+    {
+      "id": "SOLANA_LOCAL_VALIDATOR",
+      "title": "Solana program compiled with the offline SBF toolchain and executed in LiteSVM",
+      "state": "implemented",
+      "ecosystems": [
+        "solana"
+      ],
+      "runtime": {
+        "kind": "host_process",
+        "image": null,
+        "network": "none",
+        "mainnet_broadcast": false,
+        "privileges": "unprivileged local process under prlimit + wall-clock timeout",
+        "isolation": [
+          "offline SBF build (--offline) with crate sources vendored from the local cache",
+          "in-process LiteSVM VM; no validator process, no RPC, no cluster",
+          "ephemeral in-memory keypairs only",
+          "ephemeral program build directory per run"
+        ]
+      },
+      "required_binaries": [
+        "cargo-build-sbf",
+        "cargo"
+      ],
+      "determinism": [
+        "platform-tools v1.54 pinned via --tools-version",
+        "CARGO_NET_OFFLINE=true",
+        "crate sources vendored from the local cache before each build",
+        "ephemeral build directory per run"
+      ],
+      "evidence_fields": [
+        "record_sha256",
+        "stdout_sha256",
+        "stderr_sha256",
+        "exit_code",
+        "program_id",
+        "ledger_hash",
+        "transaction_log"
+      ],
+      "controls": [
+        "authorized signer positive control",
+        "missing-signer negative control"
+      ],
+      "forbidden": [
+        "mainnet-beta RPC",
+        "live airdrops",
+        "real keypair use"
+      ],
+      "refusal_rules": [
+        "refuse without --reset ledger",
+        "refuse remote RPC urls",
+        "refuse non-synthetic workspace in Phase 5"
+      ],
+      "lab_id": "solana-signer",
+      "operations": [
+        "isolation",
+        "test-vulnerable",
+        "test-controls-vulnerable",
+        "test-patched",
+        "test-controls-patched",
+        "repeat-vulnerable",
+        "repeat-patched"
+      ],
+      "measured_limitations": [
+        "the profile id is historical: no validator process or ledger is started; execution is LiteSVM",
+        "the lane depends on the local crate cache and a warm harness target directory",
+        "host execution gives process-level, not namespace-level, isolation"
+      ]
+    },
+    {
+      "id": "RUST_OFFLINE",
+      "title": "Rust crate build and tests offline in the pinned local container",
+      "state": "implemented",
+      "ecosystems": [
+        "rust"
+      ],
+      "lab_id": "rust-authz",
+      "operations": [
+        "isolation",
+        "build-vulnerable",
+        "build-patched",
+        "test-vulnerable",
+        "test-controls-vulnerable",
+        "test-patched",
+        "test-controls-patched",
+        "repeat-vulnerable",
+        "repeat-patched"
+      ],
+      "runtime": {
+        "kind": "container",
+        "image": "rust:1.100.1-bookworm",
+        "network": "none",
+        "mainnet_broadcast": false,
+        "privileges": "65534:65534, no-new-privileges, cap-drop ALL",
+        "isolation": [
+          "read-only rootfs",
+          "network none",
+          "no docker socket",
+          "no host home mount",
+          "tmpfs workdir"
+        ]
+      },
+      "required_binaries": [
+        "docker"
+      ],
+      "determinism": [
+        "CARGO_NET_OFFLINE=true",
+        "read-only bind mounts of pinned source and harness",
+        "seed and timezone fixed",
+        "fresh container per iteration"
+      ],
+      "evidence_fields": [
+        "record_sha256",
+        "stdout_sha256",
+        "stderr_sha256",
+        "exit_code",
+        "artifact_hashes",
+        "image_id",
+        "baseline_commit"
+      ],
+      "controls": [
+        "authorized-call positive control",
+        "unauthorized-call negative control"
+      ],
+      "forbidden": [
+        "network access",
+        "image pull",
+        "host filesystem writes",
+        "target code outside the pinned fixture"
+      ],
+      "refusal_rules": [
+        "delegate only to auditctl sandbox run",
+        "refuse dirty repo",
+        "refuse changed inputs",
+        "refuse non-synthetic workspace"
+      ]
+    }
+  ],
+  "boundaries": [
+    "Declared profiles grant no execution. Only RUST_OFFLINE maps to an implemented runner.",
+    "Every profile refuses egress and mainnet broadcasting.",
+    "Phase 5 adapter execution is limited to synthetic_local workspaces."
+  ]
+}

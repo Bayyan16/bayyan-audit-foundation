@@ -1,0 +1,43 @@
+{
+  "program": {
+    "name": "FILL: official program name",
+    "rules_url": "https://FILL-official-rules-url",
+    "disclosure_channel": "FILL: official submission channel",
+    "severity_policy_ref": "FILL: program severity rubric section or URL"
+  },
+  "authorization": {
+    "basis": "public_bug_bounty_program",
+    "evidence_reference": "FILL: local file, ticket id or archive reference (never a secret)",
+    "reviewed_by": "FILL: reviewer name",
+    "reviewed_date": "2026-01-01"
+  },
+  "repository": {
+    "url": "https://FILL-authorized-repository",
+    "origin": "https://FILL-authorized-repository",
+    "commit": "FILL: full 40- or 64-character commit SHA",
+    "branch": "FILL: branch or tag"
+  },
+  "scope": {
+    "in_scope": ["FILL: in-scope asset"],
+    "exclusions": ["FILL: explicit exclusion from the rules"]
+  },
+  "testing": {
+    "allowed": ["Read-only source review", "Local isolated reproduction"],
+    "prohibited": ["Live exploitation", "Denial of service", "Credential attacks", "Production writes"]
+  },
+  "deployment": {
+    "state": "SOURCE_ONLY",
+    "identifiers": [],
+    "network": "",
+    "binary_artifact_sha256": ""
+  },
+  "disclosures": {
+    "known_fixes": [],
+    "advisories": [],
+    "previous_submissions": []
+  },
+  "ecosystem": "rust",
+  "production_probing_allowed": false,
+  "confirmed_scope_review": false,
+  "scope_review_note": "FILL: describe how you reviewed the official program rules and exclusions"
+}

@@ -1,0 +1,159 @@
+{
+  "schema": "bayyan.onboarding.v1",
+  "description": "Required metadata for onboarding an authorized real-world target. Validated locally; a pass is declared-metadata consistency, never authorization.",
+  "authorization_bases": [
+    "public_bug_bounty_program",
+    "private_invite",
+    "written_permission"
+  ],
+  "deployment_states": [
+    "SOURCE_ONLY",
+    "DEPLOYED_IDENTIFIERS_DECLARED",
+    "DEPLOYED_BINARY_VERIFIED"
+  ],
+  "placeholders": [
+    "FILL",
+    "TODO",
+    "TBD",
+    "CHANGEME",
+    "REPLACE_ME"
+  ],
+  "fields": [
+    {
+      "path": "program.name",
+      "kind": "text",
+      "min_len": 3
+    },
+    {
+      "path": "program.rules_url",
+      "kind": "https_url"
+    },
+    {
+      "path": "program.disclosure_channel",
+      "kind": "text",
+      "min_len": 3
+    },
+    {
+      "path": "program.severity_policy_ref",
+      "kind": "text",
+      "min_len": 3
+    },
+    {
+      "path": "authorization.basis",
+      "kind": "enum",
+      "values": [
+        "public_bug_bounty_program",
+        "private_invite",
+        "written_permission"
+      ]
+    },
+    {
+      "path": "authorization.evidence_reference",
+      "kind": "reference"
+    },
+    {
+      "path": "authorization.reviewed_by",
+      "kind": "text",
+      "min_len": 2
+    },
+    {
+      "path": "authorization.reviewed_date",
+      "kind": "iso_date"
+    },
+    {
+      "path": "repository.url",
+      "kind": "https_url"
+    },
+    {
+      "path": "repository.origin",
+      "kind": "https_url"
+    },
+    {
+      "path": "repository.commit",
+      "kind": "sha"
+    },
+    {
+      "path": "repository.branch",
+      "kind": "text",
+      "min_len": 1
+    },
+    {
+      "path": "scope.in_scope",
+      "kind": "nonempty_list"
+    },
+    {
+      "path": "scope.exclusions",
+      "kind": "nonempty_list"
+    },
+    {
+      "path": "testing.allowed",
+      "kind": "nonempty_list"
+    },
+    {
+      "path": "testing.prohibited",
+      "kind": "nonempty_list"
+    },
+    {
+      "path": "deployment.state",
+      "kind": "enum",
+      "values": [
+        "SOURCE_ONLY",
+        "DEPLOYED_IDENTIFIERS_DECLARED",
+        "DEPLOYED_BINARY_VERIFIED"
+      ]
+    },
+    {
+      "path": "deployment.identifiers",
+      "kind": "list"
+    },
+    {
+      "path": "deployment.network",
+      "kind": "text",
+      "min_len": 1,
+      "required": false
+    },
+    {
+      "path": "deployment.binary_artifact_sha256",
+      "kind": "sha256",
+      "required": false
+    },
+    {
+      "path": "disclosures.known_fixes",
+      "kind": "list"
+    },
+    {
+      "path": "disclosures.advisories",
+      "kind": "list"
+    },
+    {
+      "path": "disclosures.previous_submissions",
+      "kind": "list"
+    },
+    {
+      "path": "ecosystem",
+      "kind": "enum",
+      "values": [
+        "web",
+        "api",
+        "evm",
+        "solana",
+        "rust"
+      ]
+    },
+    {
+      "path": "production_probing_allowed",
+      "kind": "must_be_false"
+    }
+  ],
+  "user_confirmation": {
+    "field": "confirmed_scope_review",
+    "must_be_true": true,
+    "note_field": "scope_review_note",
+    "note_min_len": 20
+  },
+  "boundaries": [
+    "A passing draft is a declared-metadata check; the user must review official program rules manually.",
+    "Creating a workspace never clones a repository and never contacts a target.",
+    "Deployed-binary equivalence is recorded with 'equivalence record', not declared here."
+  ]
+}

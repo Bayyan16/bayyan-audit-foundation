@@ -1,0 +1,62 @@
+{
+  "schema": "bayyan.deployment-equivalence.v1",
+  "description": "Seven-state deployment evidence ladder. A public repository never promotes a local finding to a deployed one.",
+  "states": [
+    {
+      "id": "SOURCE_COMMIT_VERIFIED",
+      "title": "Pinned source commit verified",
+      "requires": [],
+      "evidence_kinds": ["baseline", "commit_check"],
+      "meaning": "Local repo HEAD equals the pinned SHA, the working tree is clean and the baseline is frozen."
+    },
+    {
+      "id": "DEPLOYED_BINARY_VERIFIED",
+      "title": "Deployed artifact verified independently",
+      "requires": ["SOURCE_COMMIT_VERIFIED"],
+      "evidence_kinds": ["artifact_hash", "provenance_note"],
+      "meaning": "A deployed artifact hash was measured independently; it cannot be inferred from GitHub HEAD."
+    },
+    {
+      "id": "CONFIGURATION_VERIFIED",
+      "title": "Deployment configuration verified",
+      "requires": ["SOURCE_COMMIT_VERIFIED"],
+      "evidence_kinds": ["config_snapshot", "config_note"],
+      "meaning": "The deployed parameters (network, roles, limits, oracle addresses) match the analysis."
+    },
+    {
+      "id": "STATE_SNAPSHOT_VERIFIED",
+      "title": "Live state snapshot verified",
+      "requires": ["DEPLOYED_BINARY_VERIFIED"],
+      "evidence_kinds": ["state_snapshot", "state_note"],
+      "meaning": "A recorded state snapshot at a known block/slot supports the preconditions."
+    },
+    {
+      "id": "LOCAL_POC_REPRODUCED",
+      "title": "Local PoC reproduced with controls",
+      "requires": ["SOURCE_COMMIT_VERIFIED"],
+      "evidence_kinds": ["poc_log", "poc_artifact"],
+      "meaning": "Positive reproduction and negative control are recorded against pinned local source."
+    },
+    {
+      "id": "REGRESSION_CONFIRMED",
+      "title": "Patch and regression confirmed",
+      "requires": ["LOCAL_POC_REPRODUCED"],
+      "evidence_kinds": ["regression_record", "regression_note"],
+      "meaning": "A minimal patch makes the PoC fail as expected while legitimate behaviour is preserved."
+    },
+    {
+      "id": "PRODUCTION_RELEVANCE_VERIFIED",
+      "title": "Production relevance verified",
+      "requires": ["SOURCE_COMMIT_VERIFIED", "DEPLOYED_BINARY_VERIFIED", "CONFIGURATION_VERIFIED", "STATE_SNAPSHOT_VERIFIED", "LOCAL_POC_REPRODUCED", "REGRESSION_CONFIRMED"],
+      "evidence_kinds": ["production_review", "user_approval"],
+      "meaning": "All earlier states verified plus an explicit human approval record. Never inferred from source visibility."
+    }
+  ],
+  "forbidden_inferences": [
+    "github_head_equals_deployed",
+    "public_repository_implies_production_relevance",
+    "local_test_implies_program_severity",
+    "scanner_alert_implies_exploitability"
+  ],
+  "promotion_rule": "Never promote a local finding to PRODUCTION_RELEVANCE_VERIFIED merely because the source repository is public."
+}

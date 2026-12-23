@@ -1,0 +1,31 @@
+{
+  "schema": "bayyan.hypotheses.v1",
+  "ecosystem": "rust",
+  "hypotheses": [
+    {
+      "id": "H-001",
+      "title": "Replace with a falsifiable hypothesis title",
+      "invariant": "rust:privilege_boundary",
+      "invariant_description": "Only needed when the invariant is not in config/prioritization.json",
+      "status": "UNVERIFIED",
+      "scores": {
+        "asset_impact": 0,
+        "privilege_required": 3,
+        "reachability": 0,
+        "deployment_relevance": 0,
+        "reproduction_feasibility": 0,
+        "duplicate_risk": 1
+      },
+      "evidence": {
+        "asset_impact": "notes/attack-surface.md",
+        "reachability": "repo/path/to/file.rs#L10-L40",
+        "deployment_relevance": "notes/scope-notes.md",
+        "reproduction_feasibility": "notes/poc-log.md"
+      },
+      "known_fix_ref": null,
+      "duplicate_status": "unknown",
+      "claimed_severity": null,
+      "severity_basis": ""
+    }
+  ]
+}

@@ -21,3 +21,20 @@ __pycache__/
 *.pyc
 .pytest_cache/
 workspaces/
+
+# BAYYAN local audit evidence
+/evidence/
+/workspaces/
+
+# Credentials and local state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+__pycache__/
+*.pyc
+.pytest_cache/
+.opencode/cache/
+.opencode/state/

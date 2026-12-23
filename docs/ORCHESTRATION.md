@@ -6,6 +6,7 @@ Eight coordinated roles, one declarative stage graph, one append-only evidence t
 config/roles/*.json     role specs (mission, responsibilities, must-not, handoff)
 config/workflow.json    stage graph: owner role, hard checks, required artifacts
 config/toolchain.json   presence-only tool matrix per ecosystem
+.opencode/agents/*.md   eight project-local OpenCode V2 agent definitions
 ```
 
 ## Roles
@@ -16,12 +17,19 @@ config/toolchain.json   presence-only tool matrix per ecosystem
 | `scope-provenance-analyst` | scope, baseline | No target-specific testing before the scope gate passes and a baseline is frozen |
 | `source-code-analyst` | source, threat-model | Value-at-risk paths mapped from pinned source only |
 | `vulnerability-researcher` | hypothesis | Scanner/LLM output is a lead, never a finding |
-| `poc-validator` | poc | Positive **and** negative control, deterministic, isolated |
-| `regression-engineer` | regression | PoC fails as expected after patch; legitimate behaviour preserved |
+| `poc-validator` | poc | Positive **and** negative control, deterministic, isolated; may run the registered scanners |
+| `regression-engineer` | regression | PoC fails as expected after patch; legitimate behaviour preserved; may re-run the registered scanners |
 | `duplicate-analyst` | dedup | Duplicate / fixed-in-head / uncertain separated with evidence |
 | `security-reporter` | report | Claims and severity match measured evidence; no self-submission |
 
 Inspect with `python3 auditctl.py roles` or `python3 auditctl.py roles poc-validator`.
+
+Registered scanners (`scan-semgrep`, `scan-codeql`, `scan-slither`) are runner
+operations: only `poc-validator` and `regression-engineer` hold shell authority.
+`master-coordinator` can read `scanners` and `scan-status` but cannot execute a
+scan; every other role has no scanner shell authority. Scanner evidence lives in
+`workspaces/<slug>/evidence/scanners/` and is always a `CANDIDATE` lead. See
+`docs/SCANNERS.md`.
 
 ## Stage graph
 
@@ -60,13 +68,21 @@ python3 auditctl.py status <slug> [--json]        # scope + gate + stage progres
 python3 auditctl.py probe [--json]                # local version/readiness probe; no installs/network
 python3 auditctl.py agents [--json]               # declarative roles vs executable OpenCode bindings
 python3 auditctl.py selfcheck [--json]            # validate role/workflow/probe/template config
+python3 auditctl.py onboard check|create ...      # Phase 5 fail-closed target intake
+python3 auditctl.py prioritize <slug> ...         # Phase 5 research-order ranking (never severity)
+python3 auditctl.py equivalence init|record|check # Phase 5 deployment evidence ladder
+python3 auditctl.py sandbox profiles|profile|plan # Phase 5 adapter profiles (no execution)
+python3 auditctl.py autonomy [--json]             # Phase 5 auto-approval boundary validation
+python3 auditctl.py scanners [--json]             # registered offline scanners, presence only
+python3 auditctl.py scan-status <slug> [--json]   # re-hash scanner evidence, read-only
+python3 auditctl.py scan-semgrep|scan-codeql|scan-slither <slug>   # runners only
 ```
 
 Existing commands `doctor`, `init`, `gate`, `freeze`, `finding` are unchanged.
 
 ## Declarative roles vs executable subagents
 
-`config/roles/*.json` are coordination documents. They do **not** register OpenCode subagents by themselves. `python3 auditctl.py agents` checks project-local bindings (`opencode.json` `agent` entries and `.opencode/agent*/<role>.md` files) and reports `MISSING_INTEGRATION` when absent. It never creates or edits agent configuration.
+`config/roles/*.json` are coordination documents. Their executable bindings are the project-local OpenCode V2 agent definitions in `.opencode/agents/<role>.md` (Phase 3.5). `master-coordinator` is the `primary` agent and `default_agent`; the other seven roles are `subagent`s that inherit the parent session model. `poc-validator` and `regression-engineer` have scoped edit permissions; `security-reporter` may edit only `findings/` and `reports/`; the four read-only analysis roles deny edit, shell, execute, web and external-directory actions. `python3 auditctl.py agents [--json]` checks project-local V2 bindings (file/JSONC validity, modes, V2 permissions and safety boundaries), and separately reports `Runtime-tested` only from recorded local evidence in `evidence/phase35_agent_runtime.json` (real executed sessions with transcripts). Registration alone never counts as runtime execution. It never creates or edits agent configuration. See `docs/PHASE35_AGENT_INTEGRATION.md`.
 
 ## Toolchain probe semantics
 
@@ -93,6 +109,18 @@ Nothing is auto-advanced and no prior evidence is deleted or rewritten.
 `UNVERIFIED → CANDIDATE → LOCALLY_REPRODUCED → REGRESSION_CONFIRMED → PRODUCTION_RELEVANCE_VERIFIED`
 
 Use it in checkpoints and findings; never skip a level without recorded evidence.
+
+## Phase 5 readiness layer
+
+`onboard`, `prioritize`, `equivalence` and the sandbox profiles are additional local
+contracts, not new stages: the eleven-stage graph is unchanged. Onboarding only
+creates a workspace from a fully validated, user-confirmed draft (never a clone).
+The equivalence ladder keeps `SOURCE_COMMIT_VERIFIED` separate from
+`PRODUCTION_RELEVANCE_VERIFIED`, and only `RUST_OFFLINE` of the four declared
+adapters executes, through the existing restricted synthetic-lab runner. See
+`docs/TARGET_ONBOARDING.md`, `docs/DEPLOYMENT_EQUIVALENCE.md`,
+`docs/PHASE5_RISK_PRIORITIZATION.md`, `docs/SANDBOX_PROFILES.md` and
+`docs/AUTONOMY_POLICY.md`.
 
 ## Boundaries this model does not remove
 

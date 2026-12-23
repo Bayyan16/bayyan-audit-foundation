@@ -1,0 +1,145 @@
+# BAYYAN offline Semgrep rule pack.
+#
+# Purpose : deterministic, network-free static leads for the restricted audit
+#           workflow. These rules are heuristics, never severity claims and
+#           never proof of exploitability.
+# Scope   : reviewed by a human; no registry, no `--config auto`, no remote pack.
+# Note    : every hit is a CANDIDATE lead that still requires source review and
+#           a local, isolated reproduction before any status advance.
+rules:
+  - id: bayyan.python.unsafe-eval
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Dynamic Python evaluation of a value; review whether the input is
+      attacker-controlled and whether a safer parser can be used.
+    metadata:
+      bayyan_category: unsafe-dynamic-evaluation
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: bayyan.python.shell-execution
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Python process execution; review shell=True and string-built commands for
+      command injection.
+    metadata:
+      bayyan_category: command-execution
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: os.system(...)
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+      - pattern: subprocess.$FUNC($CMD, ...)
+
+  - id: bayyan.python.sql-string-build
+    languages: [python]
+    severity: WARNING
+    message: >-
+      SQL statement built by interpolation/concatenation; review for injection
+      and parameterization.
+    metadata:
+      bayyan_category: sql-injection
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: $CUR.execute($SQL % ...)
+      - pattern: $CUR.execute($SQL + ...)
+      - pattern: $CUR.execute($SQL.format(...))
+      - pattern: $CUR.execute(f"...")
+
+  - id: bayyan.javascript.unsafe-eval
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Dynamic JavaScript evaluation; review whether the input crosses a trust
+      boundary.
+    metadata:
+      bayyan_category: unsafe-dynamic-evaluation
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: bayyan.javascript.shell-execution
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Node process execution via child_process; review argument handling for
+      command injection.
+    metadata:
+      bayyan_category: command-execution
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: $CP.exec(...)
+      - pattern: $CP.execSync(...)
+      - pattern: $CP.spawn(...)
+
+  - id: bayyan.go.command-execution
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Go command execution; review whether arguments are attacker-controlled.
+    metadata:
+      bayyan_category: command-execution
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: exec.Command(...)
+      - pattern: exec.CommandContext(...)
+
+  - id: bayyan.rust.authorization-shortcut
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      Rust authorization/administrative shortcut; review signer and owner
+      checks around the branch.
+    metadata:
+      bayyan_category: access-control
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: 'if is_admin { ... }'
+      - pattern: has_one = $OWNER
+  - id: bayyan.solidity.tx-origin
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      tx.origin used in an authorization decision; review for phishing-based
+      privilege reuse.
+    metadata:
+      bayyan_category: access-control
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern: tx.origin
+
+  - id: bayyan.solidity.delegatecall
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      delegatecall target handling; review callee trust and storage layout.
+    metadata:
+      bayyan_category: unsafe-delegatecall
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern: $TARGET.delegatecall(...)
+
+  - id: bayyan.solidity.unchecked-value-call
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      Low-level value transfer; review the return-value check and reentrancy
+      ordering.
+    metadata:
+      bayyan_category: unchecked-call
+      confidence: HEURISTIC
+      status: CANDIDATE
+    pattern-either:
+      - pattern: '$TARGET.call{value: $AMOUNT}(...)'
+      - pattern: $TARGET.call($DATA)

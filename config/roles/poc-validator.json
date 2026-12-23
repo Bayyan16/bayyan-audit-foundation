@@ -29,6 +29,9 @@
   ],
   "commands": [
     "python3 auditctl.py stage complete <slug> poc",
+    "python3 auditctl.py scan-semgrep <slug>",
+    "python3 auditctl.py scan-codeql <slug>",
+    "python3 auditctl.py scan-slither <slug>",
     "python3 auditctl.py checkpoint <slug> poc --note \"positive+negative control recorded\" --status LOCALLY_REPRODUCED"
   ],
   "handoff": {

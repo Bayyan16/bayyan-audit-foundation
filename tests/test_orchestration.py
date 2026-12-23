@@ -350,5 +350,53 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class RecoveryAndEvidenceTests(OrchestrationBase):
+    def test_failed_completion_leaves_stage_recoverable(self):
+        if not HAS_GIT:
+            self.skipTest("git not installed")
+        self.resolve("environment")
+        quiet(auditctl.start_stage, self.slug, "scope")
+        with self.assertRaises(ValueError):
+            quiet(auditctl.complete_stage, self.slug, "scope")
+        self.assertEqual(self.state()["stages"]["scope"]["state"], "in_progress")
+        self.assertEqual([e["action"] for e in self.journal() if e["stage"] == "scope"], ["start"])
+        self.authorize()
+        quiet(auditctl.complete_stage, self.slug, "scope")
+        self.assertEqual(self.state()["stages"]["scope"]["state"], "complete")
+        self.assertEqual([e["action"] for e in self.journal() if e["stage"] == "scope"], ["start", "complete"])
+
+    def test_failed_completion_preserves_existing_evidence(self):
+        if not HAS_GIT:
+            self.skipTest("git not installed")
+        self.resolve("environment")
+        notes = self.folder / "notes" / "scope-notes.md"
+        notes.write_text("custom human notes\n", encoding="utf-8")
+        quiet(auditctl.checkpoint, argparse.Namespace(
+            slug=self.slug, stage="scope", note="pre-flight", role=None, status=None))
+        cp_before = (self.folder / "notes" / "checkpoints.jsonl").read_text(encoding="utf-8")
+        journal_before = (self.folder / "notes" / "orchestration.jsonl").read_text(encoding="utf-8")
+        quiet(auditctl.start_stage, self.slug, "scope")
+        self.assertEqual(notes.read_text(encoding="utf-8"), "custom human notes\n")
+        self.assertTrue((self.folder / "notes" / "orchestration.jsonl").read_text(encoding="utf-8")
+                        .startswith(journal_before))
+        with self.assertRaises(ValueError):
+            quiet(auditctl.complete_stage, self.slug, "scope")
+        self.assertEqual((self.folder / "notes" / "checkpoints.jsonl").read_text(encoding="utf-8"), cp_before)
+        self.assertEqual(notes.read_text(encoding="utf-8"), "custom human notes\n")
+        post = (self.folder / "notes" / "orchestration.jsonl").read_text(encoding="utf-8")
+        self.assertTrue(post.startswith(journal_before))
+        self.assertEqual([json.loads(line)["action"] for line in post.splitlines()
+                          if json.loads(line)["stage"] == "scope"], ["start"])
+
+    def test_interrupted_stage_resumes_with_complete_hint(self):
+        self.resolve("environment")
+        quiet(auditctl.start_stage, self.slug, "scope")
+        reloaded = auditctl.load_state(self.folder, auditctl.load_workflow())
+        view = auditctl.workflow_view(self.folder, auditctl.read_json(self.folder / "target.json"),
+                                      self.workflow, reloaded)
+        self.assertEqual(view["next_stage"], "scope")
+        self.assertIn("stage complete", view["next_command"])
+
+
 if __name__ == "__main__":
     unittest.main()
