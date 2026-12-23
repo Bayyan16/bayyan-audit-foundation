@@ -49,6 +49,22 @@ opencode
 
 Do not paste your API key in source files or chats. `ok opencode` adjusts the **global** OpenCode config. The `opencode.json` file here holds **project-specific V2 permissions**; the model/provider remains governed by the global config. OpenCode V1 configurations differ, so confirm `opencode --version` if config validation fails.
 
+## DeepSeek Harness (optional runtime)
+
+DeepSeek Harness is supported as an **alternative agent interface** alongside OpenCode. It uses this repository as its workspace; the existing `auditctl.py`, target gates, pinned-baseline requirements, evidence rules and safety policy remain authoritative. Harness does **not** automatically inherit `opencode.json` permissions or the eight executable OpenCode agents.
+
+```bash
+cd ~/bayyan-audit-foundation
+python3 scripts/harness_readiness.py --json   # passive, offline PATH inventory
+python3 auditctl.py doctor
+python3 -m unittest discover -s tests -v
+npx @deepseek-ai/dsh@0.3.0-rc.4 web --no-open  # explicit user-approved install/start
+```
+
+Select the Linux workspace `/home/bayyan/bayyan-audit-foundation` in the Web UI and configure the OpenKodo model through **Settings → Models** (not in the repository). In the session, start with [the Stage 0 Harness prompt](prompts/DEEPSEEK_HARNESS_STAGE0.md). See [DeepSeek Harness setup, limitations and safety gates](docs/DEEPSEEK_HARNESS.md).
+
+**Never commit** the API key, local Web UI login token, model credentials, target workspaces, or unredacted audit artifacts. Running the Harness installer may download code; do so only with explicit approval.
+
 ## Commands
 
 ```bash
